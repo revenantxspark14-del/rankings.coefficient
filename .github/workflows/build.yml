@@ -15,13 +15,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Automatically extract ZIP files
+      # Automatically extract ZIP files (workflow files inside the zip are ignored)
       - name: Auto Unzip Project
         run: |
           for file in *.zip; do
             if [ -f "$file" ]; then
               echo "Extracting $file..."
-              unzip -o "$file" -d .
+              unzip -o "$file" -d . -x ".github/*"
             fi
           done
 
@@ -45,6 +45,14 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      # Same signing key on every build, so new APKs install over the old app
+      - name: Use fixed signing key and version code
+        run: |
+          test -f signing/debug.keystore.b64 || { echo "signing/debug.keystore.b64 is missing"; exit 1; }
+          mkdir -p ~/.android
+          base64 -d signing/debug.keystore.b64 > ~/.android/debug.keystore
+          sed -i "s/versionCode [0-9]\+/versionCode ${{ github.run_number }}/" android/app/build.gradle
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
@@ -64,3 +72,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/ClubCoefficients.apk
+          
